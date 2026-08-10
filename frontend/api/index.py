@@ -23,7 +23,14 @@ stateless serverless runtime:
 from __future__ import annotations
 
 import os
+import sys
 from datetime import datetime, timezone
+
+# Vercel's Python loader imports this file via importlib without adding its
+# own directory to sys.path first (unlike `python index.py` run directly),
+# so the sibling `remote_scout` package 404s with ModuleNotFoundError unless
+# we add it here explicitly.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import yaml
 from flask import Flask, jsonify, request
