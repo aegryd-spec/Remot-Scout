@@ -3,5 +3,7 @@ PyYAML>=6.0
 feedparser>=6.0
 Flask>=3.0
 Flask-Cors>=4.0
-gunicorn>=21.2
-# stdlib: sqlite3 (no install needed)
+gunicorn>=21.2         # self-hosted deployment only; unused on Vercel
+libsql>=0.1.0          # Turso (remote SQLite) client — used only when
+                        # TURSO_DATABASE_URL is set (Vercel deployment)
+# stdlib: sqlite3 (no install needed) — used for the self-hosted deployment

@@ -132,15 +132,29 @@ def fetch_arbeitnow(session, cfg, ctx) -> list[dict]:
 
 
 def fetch_jobicy(session, cfg, ctx) -> list[dict]:
-    """Jobicy supports a `geo` country filter -> country-wise pulls."""
+    """
+    Jobicy's `geo` filter takes a fixed slug (e.g. "japan", "usa", "uk"),
+    NOT an ISO country code — passing raw ISO codes ("in", "de") 400s and
+    silently drops the whole source. Map our target countries to the
+    slugs Jobicy actually supports (GET ?get=locations confirms the set;
+    ~40 countries incl. Japan) and always add one unfiltered call so
+    Worldwide/remote-anywhere postings and unmapped countries still show up.
+    """
+    from .geo import JOBICY_SLUGS
     count = min(int(cfg.get("count", 100)), ctx.limit)
-    geos = ctx.countries or [None]
+    slugs = sorted({JOBICY_SLUGS[c] for c in ctx.countries if c in JOBICY_SLUGS})
+    geos = slugs + [None]  # None = no geo filter (worldwide + fallback)
     out, seen = [], set()
     for geo in geos:
         url = f"https://jobicy.com/api/v2/remote-jobs?count={count}"
         if geo:
             url += f"&geo={geo}"
-        for j in _get(url, session, ctx.timeout).json().get("jobs", []):
+        try:
+            jobs = _get(url, session, ctx.timeout).json().get("jobs", [])
+        except Exception as e:  # noqa: BLE001
+            log.warning("jobicy geo=%s failed: %s", geo, e)
+            continue
+        for j in jobs:
             i = _mk_id("jobicy", j.get("jobTitle", ""), j.get("companyName", ""))
             if i in seen:
                 continue
@@ -340,6 +354,86 @@ def fetch_weworkremotely(session, cfg, ctx) -> list[dict]:
     return out
 
 
+def fetch_eures(session, cfg, ctx) -> list[dict]:
+    """
+    EURES (europa.eu) — the EU's official job mobility portal. No key
+    needed. Unlike the remote-first boards above, EURES lists ordinary
+    on-site/hybrid vacancies too, which is the only realistic way to get
+    real country-wise depth for EU markets (incl. Luxembourg) instead of
+    just the "remote" slice of them.
+    """
+    import uuid
+    from .geo import EURES_COUNTRIES
+
+    codes = sorted({c.upper() for c in ctx.countries if c in EURES_COUNTRIES})
+    if not codes:
+        return []
+    rpp = min(int(cfg.get("results_per_country", 50)), ctx.limit)
+    url = "https://europa.eu/eures/api/jv-searchengine/public/jv-search/search"
+    out, seen = [], set()
+    for code in codes:
+        payload = {
+            "resultsPerPage": rpp, "page": 1, "sortSearch": "MOST_RECENT",
+            "keywords": [], "sessionId": str(uuid.uuid4()), "requestLanguage": "en",
+            "locationCodes": [code],
+        }
+        try:
+            r = session.post(url, json=payload, timeout=ctx.timeout,
+                             headers={"Content-Type": "application/json"})
+            r.raise_for_status()
+            jvs = r.json().get("jvs", [])
+        except Exception as e:  # noqa: BLE001
+            log.warning("eures %s failed: %s", code, e)
+            continue
+        for j in jvs:
+            comp = (j.get("employer") or {}).get("name", "")
+            i = _mk_id("eures", j.get("title", ""), comp)
+            if i in seen:
+                continue
+            seen.add(i)
+            from .geo import country_code_name
+            out.append({
+                "id": i, "source": "eures", "title": _clean(j.get("title")),
+                "company": _clean(comp),
+                "url": f"https://europa.eu/eures/portal/jv-se/jv-details/{j.get('id','')}?lang=en",
+                "location": country_code_name(code),
+                "job_type": _clean(j.get("positionOfferingCode")),
+                "tags": [], "description": _clean(j.get("description")),
+                "date": str(j.get("creationDate", "")),
+            })
+            if len(out) >= ctx.limit:
+                return out
+    return out
+
+
+def fetch_workingnomads(session, cfg, ctx) -> list[dict]:
+    """WorkingNomads — no key, flat JSON list of remote jobs."""
+    url = "https://www.workingnomads.com/api/exposed_jobs/"
+    out = []
+    try:
+        data = _get(url, session, ctx.timeout).json()
+    except Exception as e:  # noqa: BLE001
+        log.warning("workingnomads failed: %s", e)
+        return out
+    for j in data:
+        if not isinstance(j, dict):
+            continue
+        tags = j.get("tags")
+        out.append({
+            "id": _mk_id("workingnomads", j.get("title", ""), j.get("company_name", "")),
+            "source": "workingnomads", "title": _clean(j.get("title")),
+            "company": _clean(j.get("company_name")), "url": j.get("url", ""),
+            "location": _clean(j.get("location")) or "Remote",
+            "job_type": _clean(j.get("category_name")),
+            "tags": [t.strip() for t in tags.split(",")] if isinstance(tags, str) else [],
+            "description": _clean(j.get("description")),
+            "date": j.get("pub_date", ""),
+        })
+        if len(out) >= ctx.limit:
+            break
+    return out
+
+
 FETCHERS = {
     "remotive": fetch_remotive,
     "remoteok": fetch_remoteok,
@@ -350,4 +444,6 @@ FETCHERS = {
     "adzuna": fetch_adzuna,
     "jooble": fetch_jooble,
     "weworkremotely": fetch_weworkremotely,
+    "eures": fetch_eures,
+    "workingnomads": fetch_workingnomads,
 }

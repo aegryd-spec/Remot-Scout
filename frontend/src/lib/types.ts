@@ -17,14 +17,20 @@ export const STATUS_ORDER: Status[] = [
   "skipped",
 ];
 
+export type WorkMode = "remote" | "hybrid" | "onsite";
+
+export const WORK_MODE_ORDER: WorkMode[] = ["remote", "hybrid", "onsite"];
+
 export type CountMap = Record<string, number>;
 
 export interface Summary {
   totals: CountMap;
   by_country: Record<string, CountMap>;
   by_domain: Record<string, CountMap>;
+  by_work_mode: Record<string, CountMap>;
   applied_today: number;
   statuses: Status[];
+  work_modes: WorkMode[];
   domains: string[];
   countries: string[];
   profiles: string[];
@@ -45,6 +51,9 @@ export interface Application {
   best_score: number;
   source: string;
   domains: string;
+  work_mode: WorkMode;
+  visa_sponsorship: 0 | 1;
+  relocation_bonus: 0 | 1;
 }
 
 export interface ProfileScore {
@@ -90,6 +99,11 @@ export interface ConfigInfo {
   geo: {
     target_countries: string[];
     include_remote_worldwide: boolean;
+  };
+  work: {
+    modes: WorkMode[];
+    require_visa_sponsorship: boolean;
+    require_relocation_bonus: boolean;
   };
   search: Record<string, string[]>;
   sources: Record<string, { enabled: boolean }>;

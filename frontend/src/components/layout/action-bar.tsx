@@ -45,8 +45,23 @@ export function ActionBar() {
   async function trigger(kind: "scrape" | "run" | "queue") {
     setStarting(kind);
     try {
-      await startAction(kind);
-      globalMutate("/api/actions/status");
+      const res = await startAction(kind);
+      // Vercel's action endpoint runs synchronously and returns the
+      // finished state directly (no background thread to poll for) — show
+      // the result now instead of waiting on a poll tick that will never
+      // observe a transition (see startAction's doc comment).
+      if (res.finished_at) {
+        if (res.error) {
+          toast.error(`Action failed: ${res.error}`);
+        } else {
+          const r = res.result ?? {};
+          const parts: string[] = [];
+          if (typeof r.scraped === "number") parts.push(`${r.scraped} scraped (${r.new} new)`);
+          if (typeof r.queued === "number") parts.push(`${r.queued} queued`);
+          toast.success(parts.join(" · ") || "Done");
+        }
+      }
+      globalMutate(() => true, undefined, { revalidate: true });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not start action");
     } finally {

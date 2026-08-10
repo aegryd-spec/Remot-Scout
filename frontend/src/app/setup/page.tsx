@@ -9,6 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { CheckCircle2, XCircle } from "lucide-react";
+import { WORK_MODE_BADGE } from "@/lib/status";
+import type { WorkMode } from "@/lib/types";
 
 export default function SetupPage() {
   const { data: config, isLoading } = useSWR("/api/config", getConfig);
@@ -89,6 +91,43 @@ export default function SetupPage() {
                   </Badge>
                 ))}
               </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border-border bg-card">
+          <CardHeader>
+            <CardTitle className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
+              Work arrangements
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {isLoading || !config ? (
+              <Skeleton className="h-10 w-full" />
+            ) : (
+              <>
+                <div className="flex flex-wrap gap-2">
+                  {config.work.modes.map((m) => (
+                    <Badge key={m} variant="outline" className={`${WORK_MODE_BADGE[m as WorkMode]} font-mono`}>
+                      {m}
+                    </Badge>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-4 text-xs font-mono text-muted-foreground">
+                  <span>
+                    require visa sponsorship:{" "}
+                    <span className={config.work.require_visa_sponsorship ? "text-emerald-400" : "text-foreground"}>
+                      {config.work.require_visa_sponsorship ? "yes" : "no"}
+                    </span>
+                  </span>
+                  <span>
+                    require relocation bonus:{" "}
+                    <span className={config.work.require_relocation_bonus ? "text-emerald-400" : "text-foreground"}>
+                      {config.work.require_relocation_bonus ? "yes" : "no"}
+                    </span>
+                  </span>
+                </div>
+              </>
             )}
           </CardContent>
         </Card>

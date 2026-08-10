@@ -7,18 +7,23 @@ import type {
   Status,
 } from "./types";
 
-const API_PORT = process.env.NEXT_PUBLIC_API_PORT ?? "5000";
+const API_PORT = process.env.NEXT_PUBLIC_API_PORT;
 
-// If NEXT_PUBLIC_API_URL is set, use it verbatim. Otherwise, derive the API
-// origin from whatever host the browser used to reach this page — so the
-// same build works whether it's opened via localhost, a LAN IP, or a VPN
-// interface, as long as the backend is bound to 0.0.0.0 on API_PORT.
+// Three ways the API can be reached, checked in order:
+//  1. NEXT_PUBLIC_API_URL set explicitly     -> use it verbatim (self-hosted
+//     production build, where frontend/API are separate services)
+//  2. NEXT_PUBLIC_API_PORT set, no URL       -> same host as the page, that
+//     port (local dev against the standalone Flask dev server)
+//  3. Neither set                            -> same-origin relative path
+//     ("/api/..."), correct for Vercel, where frontend/api/index.py serves
+//     the API from the same domain as the Next.js app.
 function resolveBase(): string {
   if (process.env.NEXT_PUBLIC_API_URL) return process.env.NEXT_PUBLIC_API_URL;
-  if (typeof window !== "undefined") {
+  if (API_PORT && typeof window !== "undefined") {
     return `${window.location.protocol}//${window.location.hostname}:${API_PORT}`;
   }
-  return `http://127.0.0.1:${API_PORT}`;
+  if (API_PORT) return `http://127.0.0.1:${API_PORT}`;
+  return "";
 }
 
 const BASE = resolveBase();
@@ -63,6 +68,9 @@ export interface ApplicationFilters {
   country?: string;
   domain?: string;
   profile?: string;
+  work_mode?: string;
+  visa_sponsorship?: boolean;
+  relocation_bonus?: boolean;
 }
 
 export function applicationsKey(filters: ApplicationFilters): string {
@@ -71,6 +79,9 @@ export function applicationsKey(filters: ApplicationFilters): string {
   if (filters.country) params.set("country", filters.country);
   if (filters.domain) params.set("domain", filters.domain);
   if (filters.profile) params.set("profile", filters.profile);
+  if (filters.work_mode) params.set("work_mode", filters.work_mode);
+  if (filters.visa_sponsorship) params.set("visa_sponsorship", "1");
+  if (filters.relocation_bonus) params.set("relocation_bonus", "1");
   const qs = params.toString();
   return `/api/applications${qs ? `?${qs}` : ""}`;
 }
@@ -109,7 +120,13 @@ export function startAction(
   kind: "scrape" | "run" | "queue",
   opts?: { country?: string; domain?: string; limit?: number }
 ) {
-  return request<{ started: true }>(`/api/actions/${kind}`, {
+  // On the self-hosted deployment this resolves immediately with just
+  // {started: true} (the scrape runs in a background thread). On Vercel
+  // there's no background thread to hand off to, so the endpoint runs the
+  // action to completion and the response includes the finished ActionState
+  // fields too — action-bar.tsx uses that to show a toast right away
+  // instead of relying solely on polling.
+  return request<{ started: true } & Partial<ActionState>>(`/api/actions/${kind}`, {
     method: "POST",
     body: JSON.stringify(opts ?? {}),
   });

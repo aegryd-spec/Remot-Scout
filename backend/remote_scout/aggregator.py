@@ -10,6 +10,7 @@ import logging
 import requests
 
 from . import sources
+from .enrich import enrich
 from .geo import normalize_country
 from .matcher import score_job
 
@@ -81,6 +82,11 @@ def run(config: dict) -> list[dict]:
     keep_worldwide = geo_cfg.get("include_remote_worldwide", True)
     target = set(_build_ctx(config).countries)
 
+    work_cfg = config.get("work", {}) or {}
+    allowed_modes = set(work_cfg.get("modes", ["remote", "hybrid", "onsite"]))
+    require_visa = bool(work_cfg.get("require_visa_sponsorship", False))
+    require_relocation = bool(work_cfg.get("require_relocation_bonus", False))
+
     jobs = fetch_all(config)
     if settings.get("dedupe", True):
         before = len(jobs)
@@ -100,6 +106,14 @@ def run(config: dict) -> list[dict]:
             is_ww = job["country"] in ("Worldwide", "Europe (region)", "Unknown")
             if not in_target and not (keep_worldwide and is_ww):
                 continue
+
+        enrich(job)
+        if job["work_mode"] not in allowed_modes:
+            continue
+        if require_visa and not job["visa_sponsorship"]:
+            continue
+        if require_relocation and not job["relocation_bonus"]:
+            continue
 
         scored = score_job(job, profiles)
         best_profile, best = None, -1

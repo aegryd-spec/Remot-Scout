@@ -1,0 +1,296 @@
+# ============================================================================
+# Remote Scout — configuration
+# Three personas across three domains. Scrapes country-wise, scores per
+# persona, tags each job with domain(s), tracks applications in SQLite.
+# ============================================================================
+
+settings:
+  # Lower than the self-hosted deployment's config on purpose: this copy
+  # runs inside a Vercel Function with a 300s hard budget (see
+  # ../vercel.json), so slow/unresponsive sources need to fail fast rather
+  # than eat the whole timeout — a persistent server has no such ceiling.
+  request_timeout: 12
+  per_source_limit: 600            # raised for the wider source/country set
+  min_score: 6
+  dedupe: true
+  daily_target_per_profile: 8      # 3 personas x 8 -> ~24 fresh jobs/day
+  user_agent: "RemoteScout/1.0 (+personal job aggregator)"
+
+storage:
+  db_path: "remote_scout.db"
+
+geo:
+  # Core markets + Japan/Luxembourg/broad Europe (EURES + Jobicy now cover
+  # these directly instead of only catching them under "Worldwide").
+  target_countries:
+    - "in"
+    - "gb"
+    - "us"
+    - "ae"
+    - "au"
+    - "ca"
+    - "de"
+    - "sg"
+    - "jp"   # Japan
+    - "lu"   # Luxembourg
+    - "fr"
+    - "nl"
+    - "es"
+    - "it"
+    - "ch"
+    - "se"
+    - "no"
+    - "dk"
+    - "fi"
+    - "ie"
+    - "pl"
+    - "pt"
+    - "at"
+    - "be"
+  include_remote_worldwide: true
+
+# Work-arrangement filtering. Every job is classified as remote / hybrid /
+# onsite (keyword-based, see remote_scout/enrich.py) and flagged for visa
+# sponsorship / relocation support mentions. Trim `modes` back to
+# ["remote"] to go back to remote-only scraping.
+work:
+  modes: ["remote", "hybrid", "onsite"]
+  require_visa_sponsorship: false
+  require_relocation_bonus: false
+
+# Keyword queries pushed to search-capable boards (Adzuna, Jooble, Remotive)
+search:
+  english_educator:
+    - "english teacher"
+    - "corporate trainer"
+    - "soft skills trainer"
+    - "instructional designer"
+    - "content writer"
+  cybersecurity:
+    - "penetration tester"
+    - "red team"
+    - "soc analyst"
+    - "threat intelligence"
+    - "security researcher"
+  blockchain_security:
+    - "blockchain security"
+    - "smart contract auditor"
+    - "solidity developer"
+    - "blockchain developer"
+    - "web3 security"
+
+sources:
+  remotive:      { enabled: true }
+  remoteok:      { enabled: true }
+  arbeitnow:     { enabled: true, pages: 5 }
+  jobicy:        { enabled: true, count: 200 }
+  himalayas:     { enabled: true, limit: 200 }
+  # themuse loops countries x pages (up to 24 x N requests) — capped lower
+  # here than the self-hosted config since this deployment has a hard
+  # per-run time budget; it was the single biggest source of unpredictable
+  # runtime in testing.
+  themuse:       { enabled: true, pages: 2 }
+  workingnomads: { enabled: true }
+  eures:         { enabled: true, results_per_country: 50 }   # EU/EEA, incl. onsite + Luxembourg
+  weworkremotely:
+    enabled: true
+    feeds:
+      - "https://weworkremotely.com/categories/remote-writing-jobs.rss"
+      - "https://weworkremotely.com/categories/remote-devops-sysadmin-jobs.rss"
+      - "https://weworkremotely.com/categories/remote-back-end-programming-jobs.rss"
+      - "https://weworkremotely.com/remote-jobs.rss"
+  adzuna:
+    enabled: false
+    app_id: ""
+    app_key: ""
+    results_per_country: 50
+  jooble:
+    enabled: false
+    api_key: ""
+    results: 50
+
+# ---------------------------------------------------------------------------
+# PROFILES — each declares a `domain` (used for domain filtering & stats)
+# ---------------------------------------------------------------------------
+profiles:
+
+  english_educator:
+    domain: "Education & Training"
+    label: "English Educator / Corporate Trainer / Academic Coordinator"
+    experience_years: 5
+    strong_keywords:
+      - english teacher
+      - english educator
+      - english faculty
+      - english tutor
+      - esl teacher
+      - esl trainer
+      - language trainer
+      - communication trainer
+      - communication skills trainer
+      - soft skills trainer
+      - corporate trainer
+      - corporate training
+      - learning and development
+      - l&d
+      - training coordinator
+      - academic coordinator
+      - academic counselor
+      - admission counselor
+      - admissions counsellor
+      - student counselor
+      - curriculum developer
+      - curriculum designer
+      - instructional designer
+      - content developer
+      - content writer
+      - copy editor
+      - editor
+      - proofreader
+      - lecturer
+    support_keywords:
+      - lsrw
+      - lesson plan
+      - curriculum
+      - pedagogy
+      - assessment
+      - learning outcome
+      - classroom
+      - remedial
+      - tutoring
+      - public speaking
+      - presentation skills
+      - communication skills
+      - lms
+      - google classroom
+      - crm
+      - editing
+      - proofreading
+      - writing
+    exclude_keywords:
+      - software engineer
+      - sales engineer
+      - warehouse
+      - truck driver
+
+  cybersecurity:
+    domain: "Cyber Security"
+    label: "Cyber Security — Red Team / Research / Training / DFIR"
+    experience_years: 5
+    strong_keywords:
+      - penetration tester
+      - penetration testing
+      - pentest
+      - vapt
+      - red team
+      - red teaming
+      - offensive security
+      - security researcher
+      - malware analyst
+      - malware reverse engineering
+      - threat intelligence
+      - threat hunting
+      - threat intel
+      - dfir
+      - incident response
+      - soc analyst
+      - security analyst
+      - security engineer
+      - cybersecurity
+      - cyber security
+      - information security
+      - infosec
+      - security consultant
+      - security trainer
+      - security instructor
+      - cybersecurity trainer
+      - cyber security instructor
+      - ethical hacker
+      - application security
+      - appsec
+      - vulnerability assessment
+      - apt emulation
+    support_keywords:
+      - owasp
+      - mitre att&ck
+      - mitre
+      - nist
+      - iso 27001
+      - kali
+      - burp suite
+      - metasploit
+      - wireshark
+      - autopsy
+      - opencti
+      - siem
+      - edr
+      - xdr
+      - ioc
+      - forensics
+      - exploit
+      - ctf
+      - cyber range
+      - blue team
+      - training
+      - curriculum
+      - research
+      - reverse engineering
+      - vulnerability
+      - iot security
+    exclude_keywords:
+      - sales engineer
+      - account manager
+      - physical security guard
+      - security officer
+
+  blockchain_security:
+    domain: "Blockchain"
+    label: "Blockchain Security Engineer / Smart Contract Auditor / Web3"
+    experience_years: 4
+    strong_keywords:
+      - blockchain security
+      - blockchain engineer
+      - blockchain developer
+      - smart contract auditor
+      - smart contract security
+      - smart contract developer
+      - smart contract engineer
+      - solidity developer
+      - solidity engineer
+      - solidity
+      - hyperledger
+      - hyperledger fabric
+      - ethereum developer
+      - web3 security
+      - web3 developer
+      - web3 engineer
+      - defi security
+      - protocol security
+      - blockchain security engineer
+      - security auditor
+    support_keywords:
+      - truffle
+      - ganache
+      - ethereum
+      - sawtooth
+      - smart contract
+      - web3
+      - defi
+      - dapp
+      - ipfs
+      - metamask
+      - node.js
+      - react
+      - mongodb
+      - express
+      - rest api
+      - vapt
+      - static analysis
+      - code audit
+      - cryptography
+      - consensus
+      - evm
+    exclude_keywords:
+      - recruiter
+      - business development
+      - physical security guard

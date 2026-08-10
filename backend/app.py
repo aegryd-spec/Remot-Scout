@@ -47,7 +47,7 @@ def _db(config):
     return store.connect(path)
 
 
-def _start_action(config, kind: str, country=None, domain=None, limit=None) -> bool:
+def _start_action(config, kind: str, country=None, domain=None, limit=None, work_mode=None) -> bool:
     with _LOCK:
         if _ACTION_STATE["running"]:
             return False
@@ -65,7 +65,8 @@ def _start_action(config, kind: str, country=None, domain=None, limit=None) -> b
             if kind in ("run", "queue"):
                 per = int(limit or config.get("settings", {}).get("daily_target_per_profile", 10))
                 profiles = list(config.get("profiles", {}))
-                queue = store.daily_queue(conn, per, profiles, country=country, domain=domain)
+                queue = store.daily_queue(conn, per, profiles, country=country, domain=domain,
+                                          work_mode=work_mode)
                 summary["queued"] = len(queue)
             conn.close()
             with _LOCK:
@@ -92,8 +93,10 @@ def create_app() -> Flask:
             "totals": store.status_totals(conn),
             "by_country": by_country,
             "by_domain": store.stats_by_domain(conn),
+            "by_work_mode": store.stats_by_work_mode(conn),
             "applied_today": store.applied_today(conn),
             "statuses": store.STATUSES,
+            "work_modes": ["remote", "hybrid", "onsite"],
             "domains": sorted({p.get("domain", pname) for pname, p in config.get("profiles", {}).items()}),
             # country values in the DB are normalized names ("India", "United
             # States", ...), not the ISO codes used in config.geo.target_countries
@@ -113,6 +116,9 @@ def create_app() -> Flask:
             country=request.args.get("country") or None,
             profile=request.args.get("profile") or None,
             domain=request.args.get("domain") or None,
+            work_mode=request.args.get("work_mode") or None,
+            visa_sponsorship=request.args.get("visa_sponsorship") == "1",
+            relocation_bonus=request.args.get("relocation_bonus") == "1",
         )
         conn.close()
         return jsonify(apps)
@@ -172,6 +178,11 @@ def create_app() -> Flask:
                 "dedupe": config.get("settings", {}).get("dedupe"),
             },
             "geo": config.get("geo", {}),
+            "work": config.get("work", {
+                "modes": ["remote", "hybrid", "onsite"],
+                "require_visa_sponsorship": False,
+                "require_relocation_bonus": False,
+            }),
             "search": config.get("search", {}),
             "sources": sources,
             "profiles": profiles,
@@ -192,6 +203,7 @@ def create_app() -> Flask:
             country=body.get("country") or None,
             domain=body.get("domain") or None,
             limit=body.get("limit") or None,
+            work_mode=body.get("work_mode") or None,
         )
         if not started:
             return jsonify({"error": "an action is already running"}), 409

@@ -5,8 +5,8 @@
 # ============================================================================
 
 settings:
-  request_timeout: 20
-  per_source_limit: 400
+  request_timeout: 30
+  per_source_limit: 600            # raised for the wider source/country set
   min_score: 6
   dedupe: true
   daily_target_per_profile: 8      # 3 personas x 8 -> ~24 fresh jobs/day
@@ -16,8 +16,43 @@ storage:
   db_path: "remote_scout.db"
 
 geo:
-  target_countries: ["in", "gb", "us", "ae", "au", "ca", "de", "sg"]
+  # Core markets + Japan/Luxembourg/broad Europe (EURES + Jobicy now cover
+  # these directly instead of only catching them under "Worldwide").
+  target_countries:
+    - "in"
+    - "gb"
+    - "us"
+    - "ae"
+    - "au"
+    - "ca"
+    - "de"
+    - "sg"
+    - "jp"   # Japan
+    - "lu"   # Luxembourg
+    - "fr"
+    - "nl"
+    - "es"
+    - "it"
+    - "ch"
+    - "se"
+    - "no"
+    - "dk"
+    - "fi"
+    - "ie"
+    - "pl"
+    - "pt"
+    - "at"
+    - "be"
   include_remote_worldwide: true
+
+# Work-arrangement filtering. Every job is classified as remote / hybrid /
+# onsite (keyword-based, see remote_scout/enrich.py) and flagged for visa
+# sponsorship / relocation support mentions. Trim `modes` back to
+# ["remote"] to go back to remote-only scraping.
+work:
+  modes: ["remote", "hybrid", "onsite"]
+  require_visa_sponsorship: false
+  require_relocation_bonus: false
 
 # Keyword queries pushed to search-capable boards (Adzuna, Jooble, Remotive)
 search:
@@ -41,12 +76,14 @@ search:
     - "web3 security"
 
 sources:
-  remotive:   { enabled: true }
-  remoteok:   { enabled: true }
-  arbeitnow:  { enabled: true, pages: 5 }
-  jobicy:     { enabled: true, count: 200 }
-  himalayas:  { enabled: true, limit: 200 }
-  themuse:    { enabled: true, pages: 5 }
+  remotive:      { enabled: true }
+  remoteok:      { enabled: true }
+  arbeitnow:     { enabled: true, pages: 5 }
+  jobicy:        { enabled: true, count: 200 }
+  himalayas:     { enabled: true, limit: 200 }
+  themuse:       { enabled: true, pages: 5 }
+  workingnomads: { enabled: true }
+  eures:         { enabled: true, results_per_country: 50 }   # EU/EEA, incl. onsite + Luxembourg
   weworkremotely:
     enabled: true
     feeds:

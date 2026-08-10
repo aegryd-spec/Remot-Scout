@@ -17,9 +17,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { STATUS_BADGE } from "@/lib/status";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { STATUS_BADGE, WORK_MODE_BADGE } from "@/lib/status";
 import { STATUS_ORDER, type Application, type Status } from "@/lib/types";
-import { ExternalLink, Info } from "lucide-react";
+import { ExternalLink, Info, Plane, PackageCheck } from "lucide-react";
 
 export function PipelineTable({
   applications,
@@ -51,6 +52,9 @@ export function PipelineTable({
                 Domain
               </TableHead>
               <TableHead className="font-mono text-[11px] uppercase tracking-wide">
+                Work
+              </TableHead>
+              <TableHead className="font-mono text-[11px] uppercase tracking-wide">
                 Status
               </TableHead>
               <TableHead className="font-mono text-[11px] uppercase tracking-wide">
@@ -64,7 +68,7 @@ export function PipelineTable({
           <TableBody>
             {applications.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center text-muted-foreground font-mono text-xs py-10">
+                <TableCell colSpan={8} className="text-center text-muted-foreground font-mono text-xs py-10">
                   No applications match this filter.
                 </TableCell>
               </TableRow>
@@ -107,6 +111,40 @@ export function PipelineTable({
                             {d}
                           </Badge>
                         ))}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5">
+                        <Badge
+                          variant="outline"
+                          className={`${WORK_MODE_BADGE[a.work_mode]} font-mono text-[10px] font-normal`}
+                        >
+                          {a.work_mode}
+                        </Badge>
+                        {!!a.visa_sponsorship && (
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <span className="text-blue-400">
+                                  <Plane className="h-3.5 w-3.5" />
+                                </span>
+                              }
+                            />
+                            <TooltipContent>Visa sponsorship mentioned</TooltipContent>
+                          </Tooltip>
+                        )}
+                        {!!a.relocation_bonus && (
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <span className="text-emerald-400">
+                                  <PackageCheck className="h-3.5 w-3.5" />
+                                </span>
+                              }
+                            />
+                            <TooltipContent>Relocation support mentioned</TooltipContent>
+                          </Tooltip>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell>

@@ -10,9 +10,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getJob } from "@/lib/api";
-import { STATUS_BADGE } from "@/lib/status";
+import { STATUS_BADGE, WORK_MODE_BADGE } from "@/lib/status";
 import type { Status } from "@/lib/types";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Plane, PackageCheck } from "lucide-react";
 
 export function JobDetailDialog({
   jobId,
@@ -53,6 +53,19 @@ export function JobDetailDialog({
               <Badge variant="outline" className="border-border text-muted-foreground">
                 {job.job_type || "unspecified type"}
               </Badge>
+              <Badge variant="outline" className={`${WORK_MODE_BADGE[job.work_mode]} font-mono`}>
+                {job.work_mode}
+              </Badge>
+              {!!job.visa_sponsorship && (
+                <Badge variant="outline" className="border-blue-500/30 text-blue-400 gap-1">
+                  <Plane className="h-3 w-3" /> visa sponsorship
+                </Badge>
+              )}
+              {!!job.relocation_bonus && (
+                <Badge variant="outline" className="border-emerald-500/30 text-emerald-400 gap-1">
+                  <PackageCheck className="h-3 w-3" /> relocation support
+                </Badge>
+              )}
               <a
                 href={job.url}
                 target="_blank"

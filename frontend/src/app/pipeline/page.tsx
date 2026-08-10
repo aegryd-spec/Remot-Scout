@@ -22,6 +22,9 @@ export default function PipelinePage() {
   const [status, setStatus] = useState("");
   const [domain, setDomain] = useState("");
   const [country, setCountry] = useState("");
+  const [workMode, setWorkMode] = useState("");
+  const [visaOnly, setVisaOnly] = useState(false);
+  const [relocationOnly, setRelocationOnly] = useState(false);
   const [q, setQ] = useState("");
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [detailJobId, setDetailJobId] = useState<string | null>(null);
@@ -29,7 +32,10 @@ export default function PipelinePage() {
 
   const { data: summary } = useSWR("/api/summary", getSummary);
 
-  const filters = { status, domain, country };
+  const filters = {
+    status, domain, country, work_mode: workMode,
+    visa_sponsorship: visaOnly, relocation_bonus: relocationOnly,
+  };
   const key = applicationsKey(filters);
   const { data: applications, isLoading } = useSWR(key, () => getApplications(filters));
 
@@ -89,12 +95,18 @@ export default function PipelinePage() {
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <FilterChips
             label="Status"
             values={summary?.statuses ?? []}
             current={status}
             onPick={setStatus}
+          />
+          <FilterChips
+            label="Work mode"
+            values={summary?.work_modes ?? []}
+            current={workMode}
+            onPick={setWorkMode}
           />
           <FilterChips
             label="Domain"
@@ -108,6 +120,29 @@ export default function PipelinePage() {
             current={country}
             onPick={setCountry}
           />
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setVisaOnly((v) => !v)}
+            className={`rounded-full border px-3 py-1.5 text-xs font-mono cursor-pointer transition-colors ${
+              visaOnly
+                ? "bg-primary text-primary-foreground border-primary font-semibold"
+                : "bg-secondary/50 text-muted-foreground border-border hover:text-foreground hover:border-foreground/30"
+            }`}
+          >
+            visa sponsorship only
+          </button>
+          <button
+            onClick={() => setRelocationOnly((v) => !v)}
+            className={`rounded-full border px-3 py-1.5 text-xs font-mono cursor-pointer transition-colors ${
+              relocationOnly
+                ? "bg-primary text-primary-foreground border-primary font-semibold"
+                : "bg-secondary/50 text-muted-foreground border-border hover:text-foreground hover:border-foreground/30"
+            }`}
+          >
+            relocation bonus only
+          </button>
         </div>
 
         {isLoading || !applications ? (
